@@ -17,19 +17,19 @@ interface UserManagementTableProps {
 export function UserManagementTable({ users, onUserUpdate }: UserManagementTableProps) {
   const [loading, setLoading] = useState<number | null>(null)
 
-  const handleStatusUpdate = async (userId: number, status: "ACTIVE" | "SUSPENDED") => {
+  const handleStatusUpdate = async (userId: number, newStatus: "ACTIVE" | "SUSPENDED") => {
     setLoading(userId)
     try {
-      await adminApi.updateUserStatus(userId, status)
-      toast({
-        title: "Success",
-        description: `User ${status.toLowerCase()} successfully`,
-      })
+      await adminApi.updateUserStatus(userId, newStatus)
       onUserUpdate()
+      toast({
+        title: "User status updated",
+        description: `User ${userId} status has been changed to ${newStatus}.`,
+      })
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to update user status",
+        title: "Error updating user status",
+        description: `Failed to update user ${userId} status.`,
         variant: "destructive",
       })
     } finally {
@@ -38,20 +38,18 @@ export function UserManagementTable({ users, onUserUpdate }: UserManagementTable
   }
 
   const handleDeleteUser = async (userId: number) => {
-    if (!confirm("Are you sure you want to delete this user?")) return
-
     setLoading(userId)
     try {
       await adminApi.deleteUser(userId)
-      toast({
-        title: "Success",
-        description: "User deleted successfully",
-      })
       onUserUpdate()
+      toast({
+        title: "User deleted",
+        description: `User ${userId} has been deleted.`,
+      })
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to delete user",
+        title: "Error deleting user",
+        description: `Failed to delete user ${userId}.`,
         variant: "destructive",
       })
     } finally {
@@ -62,11 +60,11 @@ export function UserManagementTable({ users, onUserUpdate }: UserManagementTable
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "ACTIVE":
-        return <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Active</Badge>
+        return <Badge className="bg-green-50 text-green-700 hover:bg-green-50 border-green-200">Active</Badge>
       case "SUSPENDED":
-        return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Suspended</Badge>
+        return <Badge className="bg-red-50 text-red-700 hover:bg-red-50 border-red-200">Suspended</Badge>
       case "PENDING":
-        return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Pending</Badge>
+        return <Badge className="bg-yellow-50 text-yellow-700 hover:bg-yellow-50 border-yellow-200">Pending</Badge>
       default:
         return <Badge variant="secondary">{status}</Badge>
     }
@@ -75,43 +73,45 @@ export function UserManagementTable({ users, onUserUpdate }: UserManagementTable
   const getRoleBadge = (role: string) => {
     switch (role) {
       case "ADMIN":
-        return <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100">Admin</Badge>
+        return <Badge className="bg-purple-50 text-purple-700 hover:bg-purple-50 border-purple-200">Admin</Badge>
       case "CLIENT":
-        return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Client</Badge>
+        return <Badge className="bg-blue-50 text-blue-700 hover:bg-blue-50 border-blue-200">Client</Badge>
       case "FREELANCER":
-        return <Badge className="bg-cyan-100 text-cyan-800 hover:bg-cyan-100">Freelancer</Badge>
+        return <Badge className="bg-cyan-50 text-cyan-700 hover:bg-cyan-50 border-cyan-200">Freelancer</Badge>
       default:
         return <Badge variant="secondary">{role}</Badge>
     }
   }
 
   return (
-    <div className="rounded-md border border-slate-200">
+    <div className="rounded-md border">
       <Table>
         <TableHeader>
-          <TableRow className="bg-slate-50">
-            <TableHead className="font-semibold text-slate-700">User</TableHead>
-            <TableHead className="font-semibold text-slate-700">Role</TableHead>
-            <TableHead className="font-semibold text-slate-700">Status</TableHead>
-            <TableHead className="font-semibold text-slate-700">Created</TableHead>
-            <TableHead className="font-semibold text-slate-700">Last Login</TableHead>
+          <TableRow className="bg-muted/50">
+            <TableHead className="font-semibold text-foreground">User</TableHead>
+            <TableHead className="font-semibold text-foreground">Role</TableHead>
+            <TableHead className="font-semibold text-foreground">Status</TableHead>
+            <TableHead className="font-semibold text-foreground">Created</TableHead>
+            <TableHead className="font-semibold text-foreground">Last Login</TableHead>
             <TableHead className="w-[70px]"></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {users.map((user) => (
-            <TableRow key={user.id} className="hover:bg-slate-50">
+            <TableRow key={user.id} className="hover:bg-muted/50">
               <TableCell>
                 <div>
-                  <div className="font-medium text-slate-900">{user.fullName}</div>
-                  <div className="text-sm text-slate-500">{user.email}</div>
-                  <div className="text-xs text-slate-400">@{user.username}</div>
+                  <div className="font-medium text-foreground">{user.fullName}</div>
+                  <div className="text-sm text-muted-foreground">{user.email}</div>
+                  <div className="text-xs text-muted-foreground/70">@{user.username}</div>
                 </div>
               </TableCell>
               <TableCell>{getRoleBadge(user.role)}</TableCell>
               <TableCell>{getStatusBadge(user.status)}</TableCell>
-              <TableCell className="text-sm text-slate-600">{new Date(user.createdAt).toLocaleDateString()}</TableCell>
-              <TableCell className="text-sm text-slate-600">
+              <TableCell className="text-sm text-muted-foreground">
+                {new Date(user.createdAt).toLocaleDateString()}
+              </TableCell>
+              <TableCell className="text-sm text-muted-foreground">
                 {user.lastLogin ? new Date(user.lastLogin).toLocaleDateString() : "Never"}
               </TableCell>
               <TableCell>
