@@ -8,8 +8,29 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Skeleton } from "@/components/ui/skeleton"
 import { taskService, type Task } from "@/lib/api/tasks"
-import { MessageSquare, Loader2, AlertCircle, ArrowRight } from "lucide-react"
+import { MessageSquare, Loader2, AlertCircle, ArrowRight, Briefcase } from "lucide-react"
+
+// Skeleton Card for loading state
+const TaskCardSkeleton = () => (
+    <Card className="shadow-sm">
+        <CardHeader>
+            <div className="flex items-start justify-between">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-6 w-24 rounded-full" />
+            </div>
+            <Skeleton className="h-4 w-full mt-2" />
+            <Skeleton className="h-4 w-2/3 mt-1" />
+        </CardHeader>
+        <CardContent>
+            <div className="flex items-center justify-between">
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-9 w-32 rounded-md" />
+            </div>
+        </CardContent>
+    </Card>
+);
 
 export default function MessagesPage() {
   const { user, loading } = useAuth()
@@ -34,13 +55,14 @@ export default function MessagesPage() {
     setError("")
     try {
       const fetchedTasks = await taskService.getTasks()
-      // Filter tasks that are in progress or have active communication
-      const activeTasks = fetchedTasks.filter((task) => task.status === "IN_PROGRESS" || task.status === "OPEN")
+      // Filter tasks that are in progress
+      const activeTasks = fetchedTasks.filter((task) => task.status === "IN_PROGRESS")
       setTasks(activeTasks)
     } catch (err) {
-      setError("Failed to load tasks")
+      setError("Failed to load your project conversations.")
+    } finally {
+      setLoadingTasks(false)
     }
-    setLoadingTasks(false)
   }
 
   const handleOpenChat = (taskId: number) => {
@@ -50,9 +72,20 @@ export default function MessagesPage() {
   if (loading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
       </div>
     )
+  }
+
+  const getStatusBadge = (status: string) => {
+     switch (status) {
+      case "IN_PROGRESS":
+        return <Badge variant="default" className="bg-blue-500/10 text-blue-600 border-blue-500/20">In Progress</Badge>
+      case "OPEN":
+        return <Badge variant="secondary">Open</Badge>
+      default:
+        return <Badge variant="outline">{status.replace("_", " ")}</Badge>
+    }
   }
 
   return (
@@ -60,9 +93,12 @@ export default function MessagesPage() {
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-3xl font-bold">Messages</h1>
+          <h1 className="text-3xl font-bold flex items-center gap-2">
+            <MessageSquare className="h-7 w-7 text-primary" />
+            Messages
+          </h1>
           <p className="text-muted-foreground">
-            Communicate with {user.role === "CLIENT" ? "freelancers" : "clients"} on your active projects
+            Communicate with {user.role === "CLIENT" ? "freelancers" : "clients"} on your active projects.
           </p>
         </div>
 
@@ -74,49 +110,52 @@ export default function MessagesPage() {
         )}
 
         {loadingTasks ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin" />
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({length: 3}).map((_, i) => <TaskCardSkeleton key={i} />)}
           </div>
         ) : tasks.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {tasks.map((task) => (
-              <Card key={task.id} className="hover:shadow-md transition-shadow cursor-pointer">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {tasks.map((task, i) => (
+              <Card 
+                key={task.id} 
+                className="group cursor-pointer overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 animate-in fade-in-0 slide-in-from-bottom-5" 
+                onClick={() => handleOpenChat(task.id)}
+                style={{animationDelay: `${i*75}ms`, animationFillMode: 'backwards'}}
+              >
                 <CardHeader>
                   <div className="flex items-start justify-between">
-                    <CardTitle className="text-lg line-clamp-2">{task.title}</CardTitle>
-                    <Badge variant={task.status === "IN_PROGRESS" ? "default" : "secondary"}>
-                      {task.status.replace("_", " ")}
-                    </Badge>
+                    <CardTitle className="text-lg line-clamp-2 pr-4">{task.title}</CardTitle>
+                    {getStatusBadge(task.status)}
                   </div>
-                  <CardDescription className="line-clamp-2">{task.description}</CardDescription>
+                  <CardDescription className="line-clamp-2 pt-1">{task.description}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="flex items-center justify-between">
-                    <div className="text-sm text-muted-foreground">Budget: ${task.budget.toLocaleString()}</div>
-                    <Button variant="outline" size="sm" onClick={() => handleOpenChat(task.id)}>
-                      <MessageSquare className="mr-2 h-4 w-4" />
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="font-medium text-muted-foreground">Budget: <span className="text-foreground">${task.budget.toLocaleString()}</span></div>
+                    <div className="flex items-center text-primary opacity-0 group-hover:opacity-100 transition-opacity">
                       Open Chat
-                      <ArrowRight className="ml-2 h-4 w-4" />
-                    </Button>
+                      <ArrowRight className="ml-1 h-4 w-4" />
+                    </div>
                   </div>
                 </CardContent>
               </Card>
             ))}
           </div>
         ) : (
-          <Card>
-            <CardContent className="text-center py-12">
-              <div className="mx-auto h-12 w-12 bg-muted rounded-full flex items-center justify-center mb-4">
-                <MessageSquare className="h-6 w-6 text-muted-foreground" />
+          <Card className="border-dashed shadow-none">
+            <CardContent className="text-center p-12">
+              <div className="mx-auto h-14 w-14 bg-muted rounded-full flex items-center justify-center mb-4">
+                <MessageSquare className="h-7 w-7 text-muted-foreground" />
               </div>
-              <h3 className="text-lg font-medium mb-2">No active conversations</h3>
-              <p className="text-muted-foreground mb-4">
+              <h3 className="text-xl font-semibold mb-2">No Active Conversations</h3>
+              <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
                 {user.role === "CLIENT"
-                  ? "You don't have any active projects with ongoing communication."
-                  : "You don't have any active projects to communicate about."}
+                  ? "Once you accept a bid on a project, you can start communicating here."
+                  : "When a client accepts your bid, your project conversation will appear here."}
               </p>
-              <Button variant="outline" onClick={() => router.push("/dashboard/tasks")}>
-                {user.role === "CLIENT" ? "Post a Task" : "Browse Tasks"}
+              <Button variant="default" onClick={() => router.push("/dashboard/tasks")}>
+                <Briefcase className="mr-2 h-4 w-4" />
+                {user.role === "CLIENT" ? "Post a New Task" : "Browse Tasks"}
               </Button>
             </CardContent>
           </Card>

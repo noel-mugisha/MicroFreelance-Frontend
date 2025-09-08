@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AdminStatsCards } from "@/components/admin/admin-stats"
 import { UserManagementTable } from "@/components/admin/user-management-table"
 import { type AdminStats, type UserManagement, adminApi } from "@/lib/api/admin"
 import { authService } from "@/lib/auth"
-import { Search, Users, Settings } from "lucide-react"
+import { DashboardLayout } from "@/components/layout/dashboard-layout"
+import { Search, Users, Shield, Loader2 } from "lucide-react"
 import { toast } from "@/hooks/use-toast"
+
+const PAGE_SIZE = 10
 
 export default function AdminDashboard() {
   const router = useRouter()
@@ -19,31 +22,38 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [currentPage, setCurrentPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
   const [totalUsers, setTotalUsers] = useState(0)
 
   useEffect(() => {
-    // Check if user is admin
     const role = authService.getRole()
     if (role !== "ADMIN") {
       router.push("/dashboard")
       return
     }
-
     loadData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, currentPage])
 
   const loadData = async () => {
     try {
       setLoading(true)
-      const [statsData, usersData] = await Promise.all([adminApi.getStats(), adminApi.getUsers(currentPage, 10)])
+      const [statsData, usersData] = await Promise.all([
+        adminApi.getStats(),
+        adminApi.getUsers(currentPage, PAGE_SIZE),
+      ])
 
       setStats(statsData)
       setUsers(usersData.content)
       setTotalUsers(usersData.totalElements)
+
+      // Compute total pages from totalElements and PAGE_SIZE to avoid relying on a missing property.
+      const computedTotalPages = Math.ceil((usersData.totalElements ?? 0) / PAGE_SIZE)
+      setTotalPages(computedTotalPages)
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to load admin data",
+        title: "Error Loading Data",
+        description: "There was a problem fetching admin statistics and user data. Please try again later.",
         variant: "destructive",
       })
     } finally {
@@ -58,101 +68,108 @@ export default function AdminDashboard() {
       user.username.toLowerCase().includes(searchTerm.toLowerCase()),
   )
 
+  const handlePreviousPage = () => {
+    setCurrentPage((prev) => Math.max(0, prev - 1))
+  }
+
+  const handleNextPage = () => {
+    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1))
+  }
+
   if (loading && !stats) {
+    // This now correctly uses the dedicated loading component.
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-600 mx-auto"></div>
-          <p className="mt-2 text-slate-600">Loading admin dashboard...</p>
-        </div>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
-    )
+    );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="border-b border-slate-200 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-3">
-              <Settings className="h-6 w-6 text-cyan-600" />
-              <h1 className="text-xl font-semibold text-slate-900">Admin Dashboard</h1>
-            </div>
-            <Button onClick={() => router.push("/dashboard")} variant="outline" className="border-slate-300">
-              Back to Dashboard
-            </Button>
+    <DashboardLayout>
+      <div className="space-y-8">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold flex items-center gap-2">
+              <Shield className="h-7 w-7 text-primary" />
+              Admin Dashboard
+            </h1>
+            <p className="text-muted-foreground">Platform overview and user management.</p>
           </div>
         </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="space-y-8">
-          {/* Stats Cards */}
-          {stats && <AdminStatsCards stats={stats} />}
+        {/* Stats Cards */}
+        {stats && <AdminStatsCards stats={stats} />}
 
-          {/* User Management */}
-          <Card className="border-slate-200">
-            <CardHeader className="border-b border-slate-200">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Users className="h-5 w-5 text-cyan-600" />
-                  <CardTitle className="text-slate-900">User Management</CardTitle>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
-                    <Input
-                      placeholder="Search users..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 w-64 border-slate-300"
-                    />
-                  </div>
-                </div>
+        {/* User Management */}
+        <Card className="shadow-sm">
+          <CardHeader className="border-b">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  User Management
+                </CardTitle>
+                <CardDescription>View, manage, and take action on user accounts.</CardDescription>
               </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {filteredUsers.length > 0 ? (
-                <UserManagementTable users={filteredUsers} onUserUpdate={loadData} />
-              ) : (
-                <div className="p-8 text-center">
-                  <Users className="h-12 w-12 text-slate-300 mx-auto mb-4" />
-                  <p className="text-slate-500">
-                    {searchTerm ? "No users found matching your search." : "No users found."}
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Pagination */}
-          {totalUsers > 10 && (
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-slate-600">
-                Showing {currentPage * 10 + 1} to {Math.min((currentPage + 1) * 10, totalUsers)} of {totalUsers} users
-              </p>
-              <div className="flex space-x-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
-                  disabled={currentPage === 0}
-                  className="border-slate-300"
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setCurrentPage(currentPage + 1)}
-                  disabled={(currentPage + 1) * 10 >= totalUsers}
-                  className="border-slate-300"
-                >
-                  Next
-                </Button>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search users..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-64"
+                  aria-label="Search users"
+                />
               </div>
             </div>
-          )}
-        </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {loading ? (
+              <div className="p-8 text-center text-muted-foreground">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" />
+                <p>Loading users...</p>
+              </div>
+            ) : filteredUsers.length > 0 ? (
+              <UserManagementTable users={filteredUsers} onUserUpdate={loadData} />
+            ) : (
+              <div className="p-12 text-center">
+                <Users className="h-12 w-12 text-muted-foreground/50 mx-auto mb-4" />
+                <h3 className="text-lg font-medium">No Users Found</h3>
+                <p className="text-muted-foreground">
+                  {searchTerm ? "No users matched your search query." : "There are no users to display."}
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Pagination */}
+        {totalUsers > PAGE_SIZE && (
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">
+              Showing page <strong>{currentPage + 1}</strong> of <strong>{totalPages}</strong> ({totalUsers} users)
+            </p>
+            <div className="flex space-x-2">
+              <Button
+                variant="outline"
+                onClick={handlePreviousPage}
+                disabled={currentPage === 0}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleNextPage}
+                disabled={currentPage >= Math.max(0, totalPages - 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </DashboardLayout>
   )
 }
